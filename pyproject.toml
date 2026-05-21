@@ -1,0 +1,34 @@
+[project]
+name = "intentos"
+version = "0.1.0"
+description = "IntentOS — alignment layer and skill runtime for AI agents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "shreed27", email = "iamshreedshrivastava@gmail.com" }]
+
+[tool.uv.workspace]
+members = ["python/intent-runtime", "python/intent-mcp"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+    "ruff>=0.8",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"python/skills/**" = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["python/intent-runtime/tests"]
