@@ -118,3 +118,40 @@ See [`demo/auth-ambiguous.md`](demo/auth-ambiguous.md) for the full hackathon de
 **Before IntentOS:** Agent guesses JWT, basic roles, no expiry policy.
 
 **After IntentOS:** 4 ambiguities surfaced → 4 answers → structured contract → constrained execution.
+
+## Configuration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `INTENTOS_LLM_PROVIDER` | `mock` | `mock`, `openai`, or `gemini` |
+| `INTENTOS_OPENAI_API_KEY` | — | OpenAI API key |
+| `INTENTOS_GOOGLE_API_KEY` | — | Gemini API key |
+| `INTENTOS_PORT` | `8787` | Runtime port |
+| `INTENTOS_SKILLS_DIR` | `python/skills` | Skills directory |
+
+## Development
+
+```bash
+make dev      # Start runtime
+make test     # Rust + Python tests
+make lint     # Clippy + ruff
+make build-cli
+```
+
+## Hackathon Pitch
+
+1. **Problem:** Agents are fast but misaligned — one vague word breaks the build.
+2. **Insight:** The missing layer isn't smarter agents; it's intent alignment infrastructure.
+3. **Demo:** Ambiguous auth prompt → contract → constrained execution.
+4. **Moat:** Skill marketplace + cross-agent MCP standard.
+5. **Path:** Open-source runtime → skill registry → hosted alignment API.
+
+## License
+
+MIT — see [LICENSE](LICENSE)
+
+## Author
+
+[shreed27](https://github.com/shreed27) — iamshreedshrivastava@gmail.com
+
+Repository: [github.com/shreed27/Intent.OS](https://github.com/shreed27/Intent.OS)
