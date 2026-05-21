@@ -338,3 +338,80 @@ fn run_skill(runtime_url: &str, name: &str, prompt: &str) -> Result<()> {
         .context("running skill")?
         .error_for_status()
         .context("skill run failed")?
+        .json()?;
+
+    println!("{}", format!("Skill: /{}", resp.skill).bold().cyan());
+    println!("Matched: {}", if resp.matched { "yes".green() } else { "no".red() });
+    if !resp.constraints.is_empty() {
+        println!("\nConstraints:");
+        for c in &resp.constraints {
+            println!("  - {c}");
+        }
+    }
+    if !resp.questions.is_empty() {
+        println!("\nQuestions:");
+        for q in &resp.questions {
+            println!("  [{}] {}", q.topic, q.text);
+        }
+    }
+    Ok(())
+}
+
+fn validate_file(file: &str) -> Result<()> {
+    let content = std::fs::read_to_string(file).with_context(|| format!("reading {file}"))?;
+    validate_contract_json(&content)?;
+    println!("{}", format!("✓ {file} is valid").green());
+    Ok(())
+}
+
+fn post_analyze(runtime_url: &str, prompt: &str, skill: Option<&str>) -> Result<AnalyzeResponse> {
+    let url = format!("{runtime_url}/v1/analyze");
+    let mut body = serde_json::json!({ "prompt": prompt });
+    if let Some(s) = skill {
+        body["skill"] = serde_json::Value::String(s.to_string());
+    }
+    client()?
+        .post(&url)
+        .json(&body)
+        .send()
+        .context("analyze request")?
+        .error_for_status()
+        .context("analyze failed")?
+        .json()
+        .context("parsing analyze response")
+}
+
+fn post_clarify(
+    runtime_url: &str,
+    session_id: &str,
+    answers: &[Answer],
+) -> Result<ClarifyResponse> {
+    let url = format!("{runtime_url}/v1/clarify");
+    let body = ClarifyRequest {
+        session_id: session_id.to_string(),
+        answers: answers.to_vec(),
+    };
+    client()?
+        .post(&url)
+        .json(&body)
+        .send()
+        .context("clarify request")?
+        .error_for_status()
+        .context("clarify failed")?
+        .json()
+        .context("parsing clarify response")
+}
+
+fn post_contract(runtime_url: &str, session_id: &str) -> Result<ContractResponse> {
+    let url = format!("{runtime_url}/v1/contract");
+    let body = serde_json::json!({ "session_id": session_id });
+    client()?
+        .post(&url)
+        .json(&body)
+        .send()
+        .context("contract request")?
+        .error_for_status()
+        .context("contract failed")?
+        .json()
+        .context("parsing contract response")
+}
