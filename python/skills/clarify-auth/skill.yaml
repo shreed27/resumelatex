@@ -1,0 +1,21 @@
+name: clarify-auth
+description: Detect auth ambiguities and enforce security constraints for authentication systems
+version: 0.1.0
+triggers:
+  - auth
+  - login
+  - session
+  - rbac
+  - oauth
+  - jwt
+  - password
+questions:
+  - auth_strategy
+  - session_model
+  - rbac_requirements
+  - scale_assumptions
+constraints:
+  - no_plaintext_passwords
+  - explicit_session_expiry
+  - enforce_rbac_by_default
+handler: handler.py
