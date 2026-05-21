@@ -38,3 +38,33 @@ async def analyze_intent(prompt: str, skill: str | None = None) -> str:
         lines.append(f"- [{amb['severity']}] **{amb['topic']}**: {amb['description']}")
     lines.append("")
     lines.append("## Clarifying Questions")
+    for i, q in enumerate(data.get("questions", []), 1):
+        lines.append(f"{i}. [{q['topic']}] {q['text']}")
+    if data.get("skills_matched"):
+        lines.append("")
+        lines.append(f"Skills matched: {', '.join('/' + s for s in data['skills_matched'])}")
+    lines.append("")
+    lines.append("Use `clarify_intent` with session_id and answers to continue.")
+    return "\n".join(lines)
+
+
+@mcp.tool()
+async def clarify_intent(session_id: str, answers_json: str) -> str:
+    """Submit clarifying answers as JSON array of {question_id, value}."""
+    answers = json.loads(answers_json)
+    data = await _post("/v1/clarify", {"session_id": session_id, "answers": answers})
+    lines = [f"Session ID: {data['session_id']}", ""]
+    if data.get("ready_for_contract"):
+        lines.append("Ready for contract generation.")
+        if data.get("draft_contract"):
+            lines.append("")
+            lines.append("## Draft Contract Preview")
+            lines.append(f"Summary: {data['draft_contract']['intent_summary']}")
+    if data.get("follow_up_questions"):
+        lines.append("## Follow-up Questions")
+        for i, q in enumerate(data["follow_up_questions"], 1):
+            lines.append(f"{i}. [{q['topic']}] {q['text']}")
+    return "\n".join(lines)
+
+
+@mcp.tool()
