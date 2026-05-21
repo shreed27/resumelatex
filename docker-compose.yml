@@ -1,0 +1,14 @@
+services:
+  runtime:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8787:8787"
+    environment:
+      - INTENTOS_LLM_PROVIDER=mock
+      - INTENTOS_HOST=0.0.0.0
+      - INTENTOS_PORT=8787
+    volumes:
+      - ./data:/app/data
+      - ./python/skills:/app/python/skills
