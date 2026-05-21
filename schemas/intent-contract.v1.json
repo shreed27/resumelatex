@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://intentos.dev/schemas/intent-contract.v1.json",
+  "title": "IntentContract",
+  "description": "Structured intent contract produced by IntentOS alignment layer",
+  "type": "object",
+  "required": [
+    "id",
+    "original_prompt",
+    "intent_summary",
+    "assumptions_resolved",
+    "constraints",
+    "open_questions",
+    "skills_applied",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique contract identifier"
+    },
+    "original_prompt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The user's original natural language prompt"
+    },
+    "intent_summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Concise summary of clarified intent"
+    },
+    "assumptions_resolved": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AssumptionResolved"
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Constraint"
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skills_applied": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "alignment_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Post-generation alignment confidence score"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "AssumptionResolved": {
+      "type": "object",
+      "required": ["topic", "value", "confidence"],
+      "properties": {
+        "topic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["confirmed", "inferred", "default"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Constraint": {
+      "type": "object",
+      "required": ["type", "rule", "enforce"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["security", "architecture", "performance", "compliance", "behavior"]
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enforce": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
