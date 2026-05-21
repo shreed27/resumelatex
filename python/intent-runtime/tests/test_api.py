@@ -23,3 +23,28 @@ async def client(tmp_path, monkeypatch):
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 
+
+@pytest.mark.asyncio
+async def test_health(client):
+    response = await client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_analyze_auth_prompt(client):
+    response = await client.post(
+        "/v1/analyze",
+        json={"prompt": "Build me a scalable auth system"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["session_id"]
+    assert len(data["ambiguities"]) >= 1
+    assert len(data["questions"]) >= 1
+    assert "clarify-auth" in data["skills_matched"]
+
+
+@pytest.mark.asyncio
+async def test_full_clarification_flow(client):
+    analyze = await client.post(
