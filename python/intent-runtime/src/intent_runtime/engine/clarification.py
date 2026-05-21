@@ -198,3 +198,103 @@ class ClarificationEngine:
 
         if not questions:
             for amb in state.get("ambiguities", []):
+                questions.append(
+                    Question(
+                        id=f"generic-{amb['topic']}",
+                        text=(
+                            f"Can you clarify {amb['topic'].replace('_', ' ')}?"
+                            f" ({amb['description']})"
+                        ),
+                        topic=amb["topic"],
+                    )
+                )
+
+        state["questions"] = [
+            q.model_dump() for q in questions[: settings.max_questions]
+        ]
+        return state
+
+    def _resolve_node(self, state: SessionState) -> SessionState:
+        prompt = state["prompt"]
+        matched = self.skill_loader.match_skills(prompt, state.get("skill"))
+        answers = {a["question_id"]: a["value"] for a in state.get("answers", [])}
+
+        assumptions: list[AssumptionResolved] = []
+        for q in state.get("questions", []):
+            value = answers.get(q["id"], "")
+            if value:
+                assumptions.append(
+                    AssumptionResolved(
+                        topic=q["topic"],
+                        value=value,
+                        confidence=Confidence.CONFIRMED,
+                    )
+                )
+
+        constraints: list[Constraint] = []
+        for skill in matched:
+            for rule in skill.constraints:
+                constraints.append(
+                    Constraint(
+                        type=self._constraint_type(rule),
+                        rule=rule.replace("_", " "),
+                        enforce=True,
+                    )
+                )
+
+        if not constraints:
+            constraints = [
+                Constraint(
+                    type=ConstraintType.SECURITY,
+                    rule="Follow secure coding practices",
+                    enforce=True,
+                )
+            ]
+
+        state["assumptions_resolved"] = [a.model_dump(mode="json") for a in assumptions]
+        state["constraints"] = [c.model_dump(mode="json") for c in constraints]
+        state["ready_for_contract"] = True
+        state["questions"] = []
+        return state
+
+    def _generate_contract(self, state: SessionState) -> dict[str, Any]:
+        prompt = state["prompt"]
+        assumptions = state.get("assumptions_resolved", [])
+        constraints = state.get("constraints", [])
+        skills = state.get("skills_matched", [])
+
+        summary = self._llm_summarize(prompt, assumptions) or self._fallback_summary(
+            prompt, assumptions
+        )
+        alignment = min(1.0, 0.5 + 0.1 * len(assumptions))
+
+        return {
+            "id": str(uuid.uuid4()),
+            "original_prompt": prompt,
+            "intent_summary": summary,
+            "assumptions_resolved": assumptions,
+            "constraints": constraints,
+            "open_questions": state.get("open_questions", []),
+            "skills_applied": skills,
+            "created_at": datetime.now(UTC).isoformat(),
+            "alignment_score": round(alignment, 2),
+        }
+
+    def _fallback_summary(self, prompt: str, assumptions: list[dict]) -> str:
+        if assumptions:
+            parts = [f"{a['topic']}: {a['value']}" for a in assumptions]
+            return f"Execute '{prompt}' with resolved assumptions — {'; '.join(parts)}"
+        return f"Execute with best-effort alignment: {prompt}"
+
+    def _constraint_type(self, rule: str) -> ConstraintType:
+        lower = rule.lower()
+        if any(k in lower for k in ("password", "secret", "encrypt", "security")):
+            return ConstraintType.SECURITY
+        if any(k in lower for k in ("rbac", "role", "architecture", "session")):
+            return ConstraintType.ARCHITECTURE
+        if any(k in lower for k in ("scale", "latency", "performance")):
+            return ConstraintType.PERFORMANCE
+        return ConstraintType.BEHAVIOR
+
+    def _llm_analyze(self, prompt: str, skills: list[SkillManifest]) -> list[dict]:
+        llm = self._get_llm()
