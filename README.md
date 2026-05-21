@@ -58,3 +58,63 @@ IntentOS MCP is configured in [`.cursor/mcp.json`](.cursor/mcp.json). With the r
 
 - `analyze_intent` — detect ambiguities
 - `clarify_intent` — submit answers
+- `generate_intent_contract` — get structured contract
+- `list_skills` / `run_skill` — skill marketplace preview
+
+## Architecture
+
+```
+User Prompt
+  → IntentOS Runtime (FastAPI + LangGraph)
+  → Ambiguity & Constraint Detection
+  → Clarification Engine
+  → Intent Contract Generation
+  → AI Agent Execution
+  → Runtime Monitoring & Alignment Tracking
+```
+
+| Component | Tech | Purpose |
+|-----------|------|---------|
+| Runtime Engine | Python + FastAPI + LangGraph | Clarification workflows, API |
+| Core Types | Rust (`intent-core`) | Schema validation, skill manifests |
+| CLI | Rust (`intent-cli`) | Terminal-first developer experience |
+| MCP Server | Python (`intent-mcp`) | Cursor / agent integration |
+| Storage | SQLite | Sessions and contracts (v0) |
+
+## Intent Contract
+
+The hero artifact of IntentOS. Example output for an auth prompt:
+
+```json
+{
+  "original_prompt": "Build me a scalable auth system",
+  "intent_summary": "OAuth2 auth with RBAC and session constraints",
+  "assumptions_resolved": [
+    { "topic": "auth_strategy", "value": "OAuth2 + session cookies", "confidence": "confirmed" }
+  ],
+  "constraints": [
+    { "type": "security", "rule": "No plaintext passwords", "enforce": true }
+  ],
+  "skills_applied": ["clarify-auth"]
+}
+```
+
+Schema: [`schemas/intent-contract.v1.json`](schemas/intent-contract.v1.json)
+
+## Bundled Skills
+
+| Skill | Description |
+|-------|-------------|
+| `/clarify-auth` | Auth ambiguity detection, security constraints |
+
+Install format (local v0): skills live in [`python/skills/`](python/skills/) with a `skill.yaml` manifest.
+
+Future marketplace registry mock: [`demo/marketplace-registry.mock.json`](demo/marketplace-registry.mock.json)
+
+## Demo Script
+
+See [`demo/auth-ambiguous.md`](demo/auth-ambiguous.md) for the full hackathon demo walkthrough.
+
+**Before IntentOS:** Agent guesses JWT, basic roles, no expiry policy.
+
+**After IntentOS:** 4 ambiguities surfaced → 4 answers → structured contract → constrained execution.
