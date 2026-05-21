@@ -43,3 +43,58 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok", "service": "intent-runtime"}
+
+
+@app.post("/v1/analyze", response_model=AnalyzeResponse)
+async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
+    state = engine.analyze(request.prompt, request.skill)
+    await storage.save_session(
+        state["session_id"],
+        request.prompt,
+        request.skill,
+        state,
+    )
+    return AnalyzeResponse(
+        session_id=state["session_id"],
+        ambiguities=[Ambiguity(**a) for a in state.get("ambiguities", [])],
+        questions=[Question(**q) for q in state.get("questions", [])],
+        skills_matched=state.get("skills_matched", []),
+    )
+
+
+@app.post("/v1/clarify", response_model=ClarifyResponse)
+async def clarify(request: ClarifyRequest) -> ClarifyResponse:
+    session = await storage.get_session(request.session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    state = session["state"]
+    answers = [a.model_dump() for a in request.answers]
+    updated = engine.clarify(state, answers)
+    await storage.save_session(
+        request.session_id,
+        session["prompt"],
+        session["skill"],
+        updated,
+    )
+
+    draft: IntentContract | None = None
+    if updated.get("ready_for_contract"):
+        draft = engine.finalize_contract(updated)
+
+    return ClarifyResponse(
+        session_id=request.session_id,
+        follow_up_questions=[Question(**q) for q in updated.get("questions", [])],
+        draft_contract=draft,
+        ready_for_contract=updated.get("ready_for_contract", False),
+    )
+
+
+@app.post("/v1/contract", response_model=ContractResponse)
+async def create_contract(request: ContractRequest) -> ContractResponse:
+    session = await storage.get_session(request.session_id)
