@@ -118,3 +118,30 @@ async def run_skill(name: str, prompt: str) -> str:
         response = await client.post(
             f"{RUNTIME_URL}/v1/skills/{name}/run",
             json={"prompt": prompt},
+        )
+        response.raise_for_status()
+        data = response.json()
+
+    lines = [
+        f"# Skill: /{data['skill']}",
+        f"Matched: {'yes' if data['matched'] else 'no'}",
+        "",
+    ]
+    if data.get("constraints"):
+        lines.append("## Constraints")
+        for c in data["constraints"]:
+            lines.append(f"- {c}")
+        lines.append("")
+    if data.get("questions"):
+        lines.append("## Questions")
+        for q in data["questions"]:
+            lines.append(f"- [{q['topic']}] {q['text']}")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    mcp.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()
