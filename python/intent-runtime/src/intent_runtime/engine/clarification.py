@@ -298,3 +298,62 @@ class ClarificationEngine:
 
     def _llm_analyze(self, prompt: str, skills: list[SkillManifest]) -> list[dict]:
         llm = self._get_llm()
+        if llm is None:
+            return []
+        skill_names = ", ".join(s.name for s in skills) or "none"
+        system = (
+            "You detect ambiguities in software development prompts. "
+            "Return JSON array with keys: topic, description, severity. "
+            "Max 5 items. JSON only."
+        )
+        user = f"Prompt: {prompt}\nMatched skills: {skill_names}"
+        try:
+            response = llm.invoke(
+                [{"role": "system", "content": system}, {"role": "user", "content": user}]
+            )
+            content = response.content if hasattr(response, "content") else str(response)
+            match = re.search(r"\[.*\]", content, re.S)
+            if match:
+                return json.loads(match.group())
+        except Exception:
+            return []
+        return []
+
+    def _llm_summarize(self, prompt: str, assumptions: list[dict]) -> str | None:
+        llm = self._get_llm()
+        if llm is None:
+            return None
+        assumptions_text = json.dumps(assumptions)
+        try:
+            response = llm.invoke(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Write a one-sentence intent summary for a coding agent."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": f"Prompt: {prompt}\nAssumptions: {assumptions_text}",
+                    },
+                ]
+            )
+            content = response.content if hasattr(response, "content") else str(response)
+            return content.strip()
+        except Exception:
+            return None
+
+    def _get_llm(self):
+        provider = settings.llm_provider.lower()
+        if provider == "openai" and settings.openai_api_key:
+            from langchain_openai import ChatOpenAI
+
+            return ChatOpenAI(model=settings.openai_model, api_key=settings.openai_api_key)
+        if provider == "gemini" and settings.google_api_key:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+
+            return ChatGoogleGenerativeAI(
+                model=settings.google_model, google_api_key=settings.google_api_key
+            )
+        return None
