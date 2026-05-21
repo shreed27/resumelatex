@@ -118,3 +118,103 @@ struct ContractResponse {
     alignment_score: f64,
 }
 
+#[derive(Debug, Deserialize)]
+struct SkillsListResponse {
+    skills: Vec<SkillInfo>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SkillInfo {
+    name: String,
+    description: String,
+    version: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct SkillRunResponse {
+    skill: String,
+    questions: Vec<Question>,
+    constraints: Vec<String>,
+    matched: bool,
+}
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    match cli.command {
+        Commands::Analyze { prompt, skill } => analyze(&cli.runtime_url, &prompt, skill.as_deref()),
+        Commands::Clarify { prompt, skill } => clarify(&cli.runtime_url, &prompt, skill.as_deref()),
+        Commands::Contract {
+            prompt,
+            skill,
+            format,
+        } => contract(&cli.runtime_url, &prompt, skill.as_deref(), format),
+        Commands::Skill { command } => match command {
+            SkillCommands::List => list_skills(&cli.runtime_url),
+            SkillCommands::Run { name, prompt } => run_skill(&cli.runtime_url, &name, &prompt),
+        },
+        Commands::Validate { file } => validate_file(&file),
+    }
+}
+
+fn client() -> Result<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .context("building HTTP client")
+}
+
+fn analyze(runtime_url: &str, prompt: &str, skill: Option<&str>) -> Result<()> {
+    let response = post_analyze(runtime_url, prompt, skill)?;
+    println!("{}", "IntentOS Analysis".bold().cyan());
+    println!();
+    println!("Session: {}", response.session_id.dimmed());
+    if !response.skills_matched.is_empty() {
+        println!(
+            "Skills matched: {}",
+            response
+                .skills_matched
+                .iter()
+                .map(|s| format!("/{s}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+                .green()
+        );
+    }
+    println!();
+
+    if !response.ambiguities.is_empty() {
+        println!("{}", "Ambiguities detected:".yellow().bold());
+        for a in &response.ambiguities {
+            println!(
+                "  [{}] {} — {}",
+                a.severity.to_uppercase().red(),
+                a.topic.bold(),
+                a.description
+            );
+        }
+        println!();
+    }
+
+    if !response.questions.is_empty() {
+        println!("{}", "Clarifying questions:".green().bold());
+        for (i, q) in response.questions.iter().enumerate() {
+            println!("  {}. [{}] {}", i + 1, q.topic, q.text);
+        }
+    } else {
+        println!("{}", "No ambiguities detected.".green());
+    }
+
+    Ok(())
+}
+
+fn clarify(runtime_url: &str, prompt: &str, skill: Option<&str>) -> Result<()> {
+    let mut response = post_analyze(runtime_url, prompt, skill)?;
+    let mut answers: Vec<Answer> = Vec::new();
+
+    loop {
+        if response.questions.is_empty() {
+            break;
+        }
+
+        println!("{}", "IntentOS Clarification".bold().cyan());
+        println!();
