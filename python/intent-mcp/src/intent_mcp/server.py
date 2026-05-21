@@ -68,3 +68,53 @@ async def clarify_intent(session_id: str, answers_json: str) -> str:
 
 
 @mcp.tool()
+async def generate_intent_contract(session_id: str) -> str:
+    """Generate a finalized structured intent contract from a clarified session."""
+    data = await _post("/v1/contract", {"session_id": session_id})
+    contract = data["contract"]
+    lines = [
+        "# Intent Contract",
+        "",
+        f"**Alignment Score:** {data['alignment_score']:.0%}",
+        "",
+        f"## Summary\n{contract['intent_summary']}",
+        "",
+        "## Original Prompt",
+        f"> {contract['original_prompt']}",
+        "",
+        "## Resolved Assumptions",
+    ]
+    for a in contract.get("assumptions_resolved", []):
+        lines.append(f"- **{a['topic']}**: {a['value']} ({a['confidence']})")
+    lines.append("")
+    lines.append("## Constraints")
+    for c in contract.get("constraints", []):
+        enforce = "enforce" if c["enforce"] else "advisory"
+        lines.append(f"- [{c['type']}] {c['rule']} ({enforce})")
+    if contract.get("skills_applied"):
+        lines.append("")
+        lines.append(f"Skills: {', '.join('/' + s for s in contract['skills_applied'])}")
+    lines.append("")
+    lines.append("```json")
+    lines.append(json.dumps(contract, indent=2))
+    lines.append("```")
+    return "\n".join(lines)
+
+
+@mcp.tool()
+async def list_skills() -> str:
+    """List installed IntentOS skills."""
+    data = await _get("/v1/skills")
+    lines = ["# Installed Skills", ""]
+    for skill in data.get("skills", []):
+        lines.append(f"- **/{skill['name']}** v{skill['version']} — {skill['description']}")
+    return "\n".join(lines)
+
+
+@mcp.tool()
+async def run_skill(name: str, prompt: str) -> str:
+    """Run a named skill against a prompt to get domain-specific questions and constraints."""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.post(
+            f"{RUNTIME_URL}/v1/skills/{name}/run",
+            json={"prompt": prompt},
