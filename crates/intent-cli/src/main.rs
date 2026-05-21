@@ -218,3 +218,123 @@ fn clarify(runtime_url: &str, prompt: &str, skill: Option<&str>) -> Result<()> {
 
         println!("{}", "IntentOS Clarification".bold().cyan());
         println!();
+
+        for q in &response.questions {
+            print!("{} [{}]: ", q.text.bold(), q.topic.dimmed());
+            io::stdout().flush()?;
+            let mut input = String::new();
+            io::stdin().read_line(&mut input)?;
+            answers.push(Answer {
+                question_id: q.id.clone(),
+                value: input.trim().to_string(),
+            });
+        }
+
+        let clarify = post_clarify(runtime_url, &response.session_id, &answers)?;
+        response.session_id = clarify.session_id;
+        response.questions = clarify.follow_up_questions;
+
+        if clarify.ready_for_contract {
+            if let Some(draft) = clarify.draft_contract {
+                println!();
+                println!("{}", draft.to_markdown());
+            }
+            break;
+        }
+    }
+
+    Ok(())
+}
+
+fn print_contract_output(contract_resp: &ContractResponse, format: OutputFormat) -> Result<()> {
+    match format {
+        OutputFormat::Markdown => {
+            println!("{}", contract_resp.contract.to_markdown());
+            println!(
+                "{}",
+                format!(
+                    "Alignment score: {:.0}%",
+                    contract_resp.alignment_score * 100.0
+                )
+                .dimmed()
+            );
+        }
+        OutputFormat::Json => {
+            println!("{}", serde_json::to_string_pretty(&contract_resp.contract)?);
+        }
+    }
+    Ok(())
+}
+
+fn contract(
+    runtime_url: &str,
+    prompt: &str,
+    skill: Option<&str>,
+    format: OutputFormat,
+) -> Result<()> {
+    let mut response = post_analyze(runtime_url, prompt, skill)?;
+    let mut answers: Vec<Answer> = Vec::new();
+
+    loop {
+        for q in &response.questions {
+            print!("{} [{}]: ", q.text.bold(), q.topic.dimmed());
+            io::stdout().flush()?;
+            let mut input = String::new();
+            io::stdin().read_line(&mut input)?;
+            answers.push(Answer {
+                question_id: q.id.clone(),
+                value: input.trim().to_string(),
+            });
+        }
+
+        if response.questions.is_empty() || !answers.is_empty() {
+            let clarify = post_clarify(runtime_url, &response.session_id, &answers)?;
+            if clarify.ready_for_contract || clarify.follow_up_questions.is_empty() {
+                let contract_resp = post_contract(runtime_url, &clarify.session_id)?;
+                print_contract_output(&contract_resp, format)?;
+                return Ok(());
+            }
+            response.session_id = clarify.session_id;
+            response.questions = clarify.follow_up_questions;
+            answers.clear();
+        } else {
+            break;
+        }
+    }
+
+    let contract_resp = post_contract(runtime_url, &response.session_id)?;
+    print_contract_output(&contract_resp, format)
+}
+
+fn list_skills(runtime_url: &str) -> Result<()> {
+    let url = format!("{runtime_url}/v1/skills");
+    let resp: SkillsListResponse = client()?
+        .get(&url)
+        .send()
+        .context("listing skills")?
+        .error_for_status()
+        .context("skills request failed")?
+        .json()?;
+
+    println!("{}", "Installed Skills".bold().cyan());
+    for skill in resp.skills {
+        println!(
+            "  /{} v{} — {}",
+            skill.name.bold(),
+            skill.version.dimmed(),
+            skill.description
+        );
+    }
+    Ok(())
+}
+
+fn run_skill(runtime_url: &str, name: &str, prompt: &str) -> Result<()> {
+    let url = format!("{runtime_url}/v1/skills/{name}/run");
+    let body = serde_json::json!({ "prompt": prompt });
+    let resp: SkillRunResponse = client()?
+        .post(&url)
+        .json(&body)
+        .send()
+        .context("running skill")?
+        .error_for_status()
+        .context("skill run failed")?
