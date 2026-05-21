@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "intentos": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${workspaceFolder}",
+        "intent-mcp"
+      ],
+      "env": {
+        "INTENTOS_LLM_PROVIDER": "mock"
+      }
+    }
+  }
+}
