@@ -1,0 +1,47 @@
+{
+  "registry": "intentos-skills",
+  "version": "0.1.0",
+  "description": "Future IntentOS Skill Marketplace — mock registry for hackathon demo",
+  "skills": [
+    {
+      "name": "clarify-auth",
+      "version": "0.1.0",
+      "description": "Detect auth ambiguities and enforce security constraints",
+      "installs": 1284,
+      "author": "intentos",
+      "status": "published"
+    },
+    {
+      "name": "safe-payment",
+      "version": "0.2.1",
+      "description": "PCI-aware payment flow clarification and constraints",
+      "installs": 892,
+      "author": "intentos-community",
+      "status": "published"
+    },
+    {
+      "name": "architecture-review",
+      "version": "1.0.0",
+      "description": "Structured architecture review before agent code generation",
+      "installs": 2103,
+      "author": "intentos-community",
+      "status": "published"
+    },
+    {
+      "name": "trade-guard",
+      "version": "0.3.0",
+      "description": "Risk constraints for trading and financial agent workflows",
+      "installs": 456,
+      "author": "intentos-community",
+      "status": "beta"
+    },
+    {
+      "name": "constraint-memory",
+      "version": "0.1.2",
+      "description": "Persist and enforce long-lived constraints across sessions",
+      "installs": 678,
+      "author": "intentos",
+      "status": "published"
+    }
+  ]
+}
